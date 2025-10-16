@@ -1,0 +1,195 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Entreprise {
+  id             Int        @id @default(autoincrement())
+  nom            String
+  adresse        String?
+  telephone      String?
+  secteur        String?
+  devise         String     @default("XOF")
+  logo           String?
+  users          User[]     @relation("users") // Admins + Caissiers
+  employes       Employe[] // Liste des employés de l’entreprise
+  attendances    Attendance[] // 👈 Relation ajoutée
+  configuration  Configuration? // 👈 Relation ajoutée
+  payrollCycles  PayrollCycle[] // 👈 Relation ajoutée
+  createdBy      User?      @relation("createdBy", fields: [createdById], references: [id])
+  createdById    Int?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model User {
+  id                Int          @id @default(autoincrement())
+  nom               String
+  email             String       @unique
+  password          String
+  role              Role         @default(ADMIN)
+  entreprise        Entreprise?  @relation("users", fields: [entrepriseId], references: [id])
+  entrepriseId      Int?
+  entreprisesCreated Entreprise[] @relation("createdBy")
+  paiementsEffectues PaiementPaie[] // 👈 Relation ajoutée
+  paiements         Paiement[]   // 👈 Relation ajoutée pour les paiements simples
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+}
+
+model Employe {
+  id           Int        @id @default(autoincrement())
+  prenom       String
+  nom          String
+  telephone    String     @unique
+  typeContrat  TypeContrat
+  salaire      Float
+  entreprise   Entreprise @relation(fields: [entrepriseId], references: [id])
+  entrepriseId Int
+  paiements    Paiement[] // 👈 Relation ajoutée
+  attendances  Attendance[] // 👈 Relation ajoutée
+  paies        Paie[]     // 👈 Relation ajoutée
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Paiement {
+  id         Int       @id @default(autoincrement())
+  montant    Float
+  date       DateTime  @default(now())
+  description String?
+
+  employeId  Int
+  employe    Employe   @relation(fields: [employeId], references: [id])
+
+  caissierId Int?
+  caissier   User?     @relation(fields: [caissierId], references: [id])
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+model Attendance {
+  id               Int       @id @default(autoincrement())
+  date             DateTime  @default(now())
+  present          Boolean   @default(false)
+  heuresTravaillees Float?   // Heures travaillées si présent
+  employeId        Int
+  employe          Employe   @relation(fields: [employeId], references: [id])
+  entrepriseId     Int       // Pour faciliter les requêtes
+  entreprise       Entreprise @relation(fields: [entrepriseId], references: [id])
+  justifie         Boolean   @default(false)
+  motif             String?
+  heuresSupp        Float?    // Pour les heures supplémentaires
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model Configuration {
+  id                Int       @id @default(autoincrement())
+  entrepriseId      Int       @unique
+  entreprise        Entreprise @relation(fields: [entrepriseId], references: [id])
+  heuresParJour     Int       @default(8)
+  joursParSemaine   Int       @default(6)
+  tauxHeuresSup     Float     @default(1.25)
+}
+
+model PayrollCycle {
+  id                Int       @id @default(autoincrement())
+  entrepriseId      Int
+  entreprise        Entreprise @relation(fields: [entrepriseId], references: [id])
+  nom               String    // Nom du cycle (ex: "Paie Octobre 2024")
+  dateDebut         DateTime
+  dateFin           DateTime
+  statut            PayrollStatus @default(BROUILLON)
+  totalMontant      Float?    // Montant total calculé
+  nombreEmployes    Int       @default(0)
+  commentaires      String?
+  createdBy         Int       // ID de l'utilisateur qui a créé le cycle
+  approvedBy        Int?      // ID de l'utilisateur qui a approuvé
+  approvedAt        DateTime?
+  processedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations avec les paies générées
+  paies             Paie[]
+}
+
+model Paie {
+  id                Int       @id @default(autoincrement())
+  employeId         Int
+  employe           Employe   @relation(fields: [employeId], references: [id])
+  cycleId           Int
+  cycle             PayrollCycle @relation(fields: [cycleId], references: [id])
+  salaireBrut       Float
+  retenues          Float     @default(0)
+  salaireNet        Float
+  statut            PaieStatus @default(EN_ATTENTE)
+  nombreAbsences    Int       @default(0)
+  commentaires      String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relation avec les paiements
+  paiements         PaiementPaie[]
+}
+
+model PaiementPaie {
+  id                Int       @id @default(autoincrement())
+  paieId            Int
+  paie              Paie      @relation(fields: [paieId], references: [id])
+  datePaiement      DateTime  @default(now())
+  caissierId        Int
+  caissier          User      @relation(fields: [caissierId], references: [id])
+  modePaiement      ModePaiement
+  montant           Float
+  statut            PaiementStatus @default(EN_COURS)
+  commentaires      String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  CAISSIER
+}
+
+enum TypeContrat {
+  JOURNALIER
+  HEBDOMADAIRE
+  MENSUEL
+}
+
+enum PayrollStatus {
+  BROUILLON      // Cycle en cours de préparation
+  CALCULE        // Salaires calculés, en attente d'approbation
+  APPROUVE       // Approuvé par l'admin
+  TRAITE         // Paiements effectués
+  ANNULE         // Cycle annulé
+}
+
+enum PaieStatus {
+  EN_ATTENTE     // Paie calculée, en attente de paiement
+  PAYEE          // Paie entièrement payée
+  ANNULEE        // Paie annulée
+}
+
+enum ModePaiement {
+  ESPECES
+  VIREMENT
+  CHEQUE
+  CARTE_BANCAIRE
+}
+
+enum PaiementStatus {
+  EN_COURS       // Paiement en cours
+  VALIDE         // Paiement validé
+  ANNULE         // Paiement annulé
+  REJETE         // Paiement rejeté
+}

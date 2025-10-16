@@ -1,0 +1,40 @@
+{
+  "name": "gestion_salaires_back",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "```bash npm init -y # generer un fichier package.json avec les valeurs par défaut ``` ## installer les dépendances ```bash npm install typescript --save-dev  #ou npm install typescript -D  # installer typescript en tant que dépendance de développement.Generer un fichier  package-lock.json qui enregistre les versions exactes des dépendances installées.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "nodemon --exec tsx ./src/index.ts",
+    "start": "nodemon dist/index.js",
+    "build": "tsc -w"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.0.0",
+    "@types/node": "^24.5.2",
+    "express": "^5.1.0",
+    "prisma": "^6.16.3",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.2"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.16.3",
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.5",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "nodemon": "^3.1.10"
+  },
+  "prisma": {
+    "seed": "ts-node src/seed.ts"
+  }
+}
